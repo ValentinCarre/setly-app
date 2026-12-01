@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase';
 import { ARTIST_EMOJIS, EQUIPEMENTS } from '@/lib/constants';
@@ -376,27 +376,79 @@ function SoireeApplyCard({ soiree, dt, alreadyApplied, currentUserId, currentUse
 }
  
 function VenueProfile({ data, avis, avgRating, pastSoirees, formatD, isSelf, id, isFav, toggleFav, currentUserId, eqMap, upcomingSoirees, currentUserRole, myDemandesSoireeIds, setMyDemandesSoireeIds, supabase }) {
+  const router = useRouter();
+  const initials = (data.nom || '?').split(' ').filter(w => w.length > 2 || /^[A-Z0-9]/.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || (data.nom || '?')[0].toUpperCase();
+  const cachets = pastSoirees.map(s => Number(s.cachet)).filter(n => n > 0);
+  const cachetMoyen = cachets.length ? Math.round(cachets.reduce((a, b) => a + b, 0) / cachets.length) : null;
+  const sousTitre = [...(data.type_etablissement || []), data.ville].filter(Boolean).join(' · ');
+  const share = async () => {
+    const url = window.location.href;
+    if (navigator.share) { try { await navigator.share({ title: data.nom, url }); } catch (e) {} }
+    else { try { await navigator.clipboard.writeText(url); } catch (e) {} }
+  };
+  const roundBtn = 'w-11 h-11 rounded-full bg-bg/70 backdrop-blur flex items-center justify-center text-white hover:bg-bg/90 transition';
   return (
     <div className="min-h-screen px-4 py-16 sm:py-20">
       <div className="max-w-2xl mx-auto">
+        {/* HERO */}
         <div className="bg-bg-card border border-border rounded-2xl overflow-hidden mb-5 animate-fade-up">
-          {data.photos?.length > 0 ? <div className="h-48 overflow-hidden"><img src={data.photos[0]} alt={data.nom} className="w-full h-full object-cover" /></div> : <div className="h-32 bg-gradient-to-br from-blue/20 via-blue/5 to-bg-mid" />}
-          <div className="px-6 py-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <h1 className="font-display text-2xl font-bold">{data.nom}</h1>
-                <p className="text-sm text-dim mt-0.5">📍 {data.adresse || data.ville}</p>
-                {data.capacite && <p className="text-xs text-dim mt-0.5">Capacité {data.capacite} personnes</p>}
-                {avgRating && <div className="flex items-center gap-2 mt-2"><span className="text-amber-400 font-semibold">{avgRating}</span><span className="text-amber-400 text-sm">{'★'.repeat(Math.round(avgRating))}{'☆'.repeat(5 - Math.round(avgRating))}</span><span className="text-xs text-dim">({avis.length} avis)</span></div>}
+          <div className="relative h-56 bg-[#141c26]">
+            {data.photos?.length > 0
+              ? <img src={data.photos[0]} alt={data.nom} className="w-full h-full object-cover" />
+              : <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[#6f8399]">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 8" /></svg>
+                  <span className="text-xs">Pas encore de photo</span>
+                </div>}
+            <div className="absolute top-4 left-4 right-4 flex justify-between">
+              <button onClick={() => router.back()} aria-label="Retour" className={roundBtn}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+              </button>
+              <div className="flex gap-2">
+                <button onClick={share} aria-label="Partager" className={roundBtn}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
+                </button>
+                {currentUserId && !isSelf && (
+                  <button onClick={toggleFav} aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'} className={`${roundBtn} ${isFav ? '!text-red-400' : ''}`}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill={isFav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 000-7.8z" /></svg>
+                  </button>
+                )}
               </div>
-              <div className="flex items-center gap-2">
-                {currentUserId && !isSelf && <button onClick={toggleFav} className={`text-2xl transition hover:scale-110 ${isFav ? 'text-red-400' : 'text-dim/30 hover:text-red-400/50'}`}>{isFav ? '❤️' : '🤍'}</button>}
-                {isSelf && <Link href="/onboarding/etablissement" className="text-xs px-3 py-2 rounded-lg bg-bg-mid border border-border text-muted hover:text-white transition">✏️ Modifier</Link>}
+            </div>
+            {data.photos?.length > 1 && <span className="absolute bottom-3 right-4 text-[11px] px-2.5 py-1 rounded-full bg-bg/75 text-white/85">{data.photos.length} photos</span>}
+          </div>
+
+          <div className="px-6 pb-6">
+            <div className="relative z-10 -mt-9 flex items-end justify-between">
+              <div className="w-[72px] h-[72px] rounded-[18px] bg-blue border-4 border-bg-card flex items-center justify-center font-display font-extrabold text-2xl text-bg">{initials}</div>
+              {isSelf && <Link href="/onboarding/etablissement" className="text-xs px-3 py-2 rounded-lg bg-bg-mid border border-border text-muted hover:text-white transition">✏️ Modifier</Link>}
+            </div>
+            <h1 className="font-display text-2xl font-extrabold mt-3 leading-tight">{data.nom}</h1>
+            {sousTitre && <p className="text-sm text-blue font-medium mt-1">{sousTitre}</p>}
+            {avgRating && (
+              <div className="flex items-center gap-2 mt-2 text-sm">
+                <span className="text-amber-400 font-semibold">★ {String(avgRating).replace('.', ',')}</span>
+                <span className="text-xs text-muted">{avis.length} avis d&apos;artistes</span>
+              </div>
+            )}
+
+            {/* STATS */}
+            <div className="grid grid-cols-3 gap-2 mt-5">
+              <div className="bg-bg border border-border rounded-xl py-3 px-2 text-center">
+                <div className="font-display text-xl font-bold">{pastSoirees.length}</div>
+                <div className="text-[11px] text-muted mt-0.5">soirées réalisées</div>
+              </div>
+              <div className="bg-bg border border-border rounded-xl py-3 px-2 text-center">
+                <div className="font-display text-xl font-bold text-accent">{cachetMoyen ? `${cachetMoyen}€` : '—'}</div>
+                <div className="text-[11px] text-muted mt-0.5">cachet moyen</div>
+              </div>
+              <div className="bg-bg border border-border rounded-xl py-3 px-2 text-center">
+                <div className="font-display text-xl font-bold">{data.capacite || '—'}</div>
+                <div className="text-[11px] text-muted mt-0.5">capacité</div>
               </div>
             </div>
           </div>
         </div>
- 
+
         {/* CONTACT */}
         {!isSelf && currentUserId && <div className="mb-5 animate-fade-up" style={{animationDelay:'0.03s'}}><Link href={`/messages?to=${id}&name=${encodeURIComponent(data.nom)}`} className="w-full text-xs py-3 rounded-xl bg-blue/10 text-blue border border-blue/20 font-medium hover:bg-blue/20 transition block text-center">📩 Contacter {data.nom}</Link></div>}
  
@@ -447,4 +499,3 @@ function VenueProfile({ data, avis, avgRating, pastSoirees, formatD, isSelf, id,
     </div>
   );
 }
- 
