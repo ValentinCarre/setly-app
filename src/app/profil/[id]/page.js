@@ -268,45 +268,60 @@ function SoireeCard({ soiree, formatD, currentUserId, currentUserRole, venueId, 
     setMsg('');
   };
  
-  const statusLabel = s.status === 'confirmed' ? 'Confirmé' : 'Ouvert';
-  const statusClass = s.status === 'confirmed' ? 'bg-green-400/10 border-green-400/20 text-green-400' : 'bg-accent/10 border-accent/20 text-accent';
- 
+  const isOpen = s.status !== 'confirmed';
+  const dt = new Date(s.date_soiree + 'T00:00:00');
+  const jour = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'][dt.getDay()];
+  const mois = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'][dt.getMonth()];
+  const ambiances = (s.ambiance || '').split(',').map(x => x.trim()).filter(Boolean);
+  const infos = [jour, s.heure_debut && s.heure_fin ? `${s.heure_debut} – ${s.heure_fin}` : null, s.nb_artistes ? `${s.nb_artistes} artiste${s.nb_artistes > 1 ? 's' : ''} recherché${s.nb_artistes > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ');
+
   return (
-    <div className="bg-bg border border-border rounded-xl p-4">
-      <div className="flex items-start justify-between mb-2">
-        <div>
-          <div className="text-sm font-medium">{s.titre}</div>
-          <div className="text-[10px] text-dim mt-0.5">📅 {formatD(s.date_soiree)} · {s.heure_debut}–{s.heure_fin}</div>
+    <div className={`bg-bg-card border rounded-2xl p-4 flex flex-col gap-3 ${isOpen ? 'border-accent/30' : 'border-border opacity-60'}`}>
+      <div className="flex gap-3 items-start">
+        <div className={`w-12 flex-shrink-0 text-center rounded-xl py-1.5 ${isOpen ? 'bg-accent/10 text-accent' : 'bg-bg-hover text-white'}`}>
+          <div className="font-display text-xl font-bold leading-tight">{dt.getDate()}</div>
+          <div className="text-[10px] uppercase tracking-wide">{mois}</div>
         </div>
-        <span className={`text-[10px] px-2.5 py-1 rounded-full font-medium border ${statusClass}`}>{statusLabel}</span>
+        <div className="flex-1 min-w-0">
+          <div className="text-[15px] font-semibold">{s.titre}</div>
+          <div className="text-xs text-muted mt-0.5">{infos}</div>
+        </div>
+        {s.cachet ? <div className="font-display text-lg font-bold text-accent whitespace-nowrap">{s.cachet}€</div> : null}
       </div>
-      <div className="flex flex-wrap gap-2 mt-2">
-        {s.ambiance && <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue/10 text-blue">🎵 {s.ambiance}</span>}
-        {s.cachet && <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent/10 text-accent">💰 {s.cachet}€{s.moyen_paiement ? ` · ${s.moyen_paiement}` : ''}</span>}
-        {s.nb_artistes && <span className="text-[10px] px-2 py-0.5 rounded-full bg-bg-card text-dim">👥 {s.nb_artistes} artiste{s.nb_artistes > 1 ? 's' : ''}</span>}
-      </div>
-      {s.description && <p className="text-xs text-muted mt-2">{s.description}</p>}
- 
-      {currentUserRole === 'artiste' && s.status === 'draft' && !sent && (
-        <div className="mt-3">
-          {!showPostuler ? (
-            <button onClick={() => setShowPostuler(true)} className="w-full text-xs py-2.5 rounded-lg bg-accent/10 text-accent border border-accent/20 font-medium hover:bg-accent/20 transition">🎤 Postuler pour cette soirée</button>
-          ) : (
-            <div className="bg-bg-card border border-accent/20 rounded-lg p-3 space-y-2 animate-fade-up">
-              <input value={msg} onChange={e => setMsg(e.target.value)} placeholder="Message personnalisé (optionnel)" className="w-full bg-bg border border-border rounded-lg px-3 py-2 text-xs text-white placeholder:text-dim" />
-              <div className="flex gap-2">
-                <button onClick={() => setShowPostuler(false)} className="text-xs px-3 py-1.5 rounded-lg border border-border text-muted">Annuler</button>
-                <button onClick={handlePostuler} disabled={sending} className="flex-1 text-xs py-1.5 rounded-lg bg-accent text-black font-medium disabled:opacity-50">{sending ? '...' : '📨 Envoyer ma candidature'}</button>
-              </div>
-            </div>
-          )}
+
+      {(ambiances.length > 0 || s.moyen_paiement) && (
+        <div className="flex flex-wrap gap-1.5">
+          {ambiances.map(a => <span key={a} className="text-xs px-3 py-1 rounded-full bg-blue/10 text-blue">{a}</span>)}
+          {s.moyen_paiement && <span className="text-xs px-3 py-1 rounded-full bg-bg-hover text-muted">{s.moyen_paiement}</span>}
         </div>
       )}
-      {sent && <div className="mt-3 text-xs text-center text-green-400 bg-green-400/10 rounded-lg py-2">✓ Candidature envoyée !</div>}
+
+      {s.description && <p className="text-xs text-muted leading-relaxed">{s.description}</p>}
+
+      {!isOpen && <div className="text-xs text-center text-green-400 bg-green-400/10 rounded-xl py-2">Soirée complète</div>}
+
+      {isOpen && !currentUserId && (
+        <Link href="/login" className="h-11 rounded-xl border border-accent/40 text-accent text-sm font-semibold flex items-center justify-center hover:bg-accent/10 transition">Connecte-toi pour postuler</Link>
+      )}
+
+      {isOpen && currentUserRole === 'artiste' && !sent && (
+        !showPostuler ? (
+          <button onClick={() => setShowPostuler(true)} className="h-11 rounded-xl bg-accent text-bg text-sm font-semibold hover:opacity-90 transition">Postuler à cette soirée</button>
+        ) : (
+          <div className="bg-bg border border-accent/20 rounded-xl p-3 space-y-2 animate-fade-up">
+            <input value={msg} onChange={e => setMsg(e.target.value)} placeholder="Un petit mot pour le lieu (optionnel)" className="w-full bg-bg-card border border-border rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-dim" />
+            <div className="flex gap-2">
+              <button onClick={() => setShowPostuler(false)} className="text-xs px-4 py-2 rounded-lg border border-border text-muted">Annuler</button>
+              <button onClick={handlePostuler} disabled={sending} className="flex-1 text-sm py-2 rounded-lg bg-accent text-bg font-semibold disabled:opacity-50">{sending ? '...' : 'Envoyer ma candidature'}</button>
+            </div>
+          </div>
+        )
+      )}
+      {sent && <div className="text-xs text-center text-green-400 bg-green-400/10 rounded-xl py-2">✓ Candidature envoyée !</div>}
     </div>
   );
 }
- 
+
 function SoireeApplyCard({ soiree, dt, alreadyApplied, currentUserId, currentUserRole, etablissementId, supabase, onApplied }) {
   const [showForm, setShowForm] = useState(false);
   const [msg, setMsg] = useState('');
@@ -455,8 +470,11 @@ function VenueProfile({ data, avis, avgRating, pastSoirees, formatD, isSelf, id,
         {/* UPCOMING SOIRÉES */}
         {upcomingSoirees.length > 0 && (
           <div className="mb-5 animate-fade-up" style={{animationDelay:'0.04s'}}>
-            <h2 className="text-sm font-medium mb-3">🎵 Soirées à venir ({upcomingSoirees.length})</h2>
-            <div className="space-y-2">
+            <div className="flex justify-between items-baseline mb-3">
+              <h2 className="font-display text-lg font-bold">Soirées à venir</h2>
+              {upcomingSoirees.filter(x => x.status !== 'confirmed').length > 0 && <span className="text-xs text-accent font-medium">{upcomingSoirees.filter(x => x.status !== 'confirmed').length} en recherche</span>}
+            </div>
+            <div className="space-y-3">
               {upcomingSoirees.map(s => (
                 <SoireeCard key={s.id} soiree={s} formatD={formatD} currentUserId={currentUserId} currentUserRole={currentUserRole} venueId={id} supabase={supabase} />
               ))}
